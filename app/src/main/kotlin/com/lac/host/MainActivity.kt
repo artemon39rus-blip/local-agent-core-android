@@ -22,6 +22,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun pluginStateRu(state: PluginState): String = when (state) {
+    PluginState.REGISTERED -> "ЗАРЕГИСТРИРОВАН"
+    PluginState.ACTIVE -> "АКТИВЕН"
+    PluginState.REVOKED -> "ОТОЗВАН"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LacScreen(container: AppContainer) {
@@ -51,9 +57,9 @@ fun LacScreen(container: AppContainer) {
         reloadLogs()
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("LAC Host") }) }) { padding ->
+    Scaffold(topBar = { TopAppBar(title = { Text("LAC Хост") }) }) { padding ->
         Column(Modifier.padding(padding).padding(16.dp).fillMaxSize()) {
-            Text("Plugins", style = MaterialTheme.typography.titleMedium)
+            Text("Плагины", style = MaterialTheme.typography.titleMedium)
             LazyColumn(Modifier.weight(1f)) {
                 items(plugins, key = { it.manifest.id }) { rp ->
                     PluginRow(
@@ -99,11 +105,11 @@ fun LacScreen(container: AppContainer) {
                     HorizontalDivider()
                 }
             }
-            Text("Audit (latest)", style = MaterialTheme.typography.titleMedium)
+            Text("Журнал (последние)", style = MaterialTheme.typography.titleMedium)
             LazyColumn(Modifier.weight(1f)) {
                 items(logs) { e ->
                     Text(
-                        "${e.pluginId} | ${e.action} | ${e.result} | approved=${e.approved}",
+                        "${e.pluginId} | ${e.action} | ${e.result} | одобрено=${e.approved}",
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -114,16 +120,16 @@ fun LacScreen(container: AppContainer) {
     pending?.let { p ->
         AlertDialog(
             onDismissRequest = { confirm.resolve(false) },
-            title = { Text("Confirm action") },
+            title = { Text("Подтвердите действие") },
             text = {
                 Text(
-                    "Plugin: ${p.pluginId}\n" +
-                    "Capability: ${p.capability.key}\n" +
-                    "Detail: ${p.detail}"
+                    "Плагин: ${p.pluginId}\n" +
+                    "Право: ${p.capability.key}\n" +
+                    "Описание: ${p.detail}"
                 )
             },
-            confirmButton = { TextButton(onClick = { confirm.resolve(true) }) { Text("Allow") } },
-            dismissButton = { TextButton(onClick = { confirm.resolve(false) }) { Text("Deny") } },
+            confirmButton = { TextButton(onClick = { confirm.resolve(true) }) { Text("Разрешить") } },
+            dismissButton = { TextButton(onClick = { confirm.resolve(false) }) { Text("Запретить") } },
         )
     }
 }
@@ -137,15 +143,15 @@ fun PluginRow(
     onTest: () -> Unit,
 ) {
     Column(Modifier.padding(vertical = 8.dp)) {
-        Text("${rp.manifest.id} [${rp.pluginState}]", style = MaterialTheme.typography.titleSmall)
+        Text("${rp.manifest.id} [${pluginStateRu(rp.pluginState)}]", style = MaterialTheme.typography.titleSmall)
         Row(Modifier.padding(top = 4.dp)) {
             rp.manifest.requested.forEach { cap ->
                 val state = rp.states[cap]
                 val label = when (state) {
                     PermissionState.ISSUED -> "${cap.key} ✓"
-                    PermissionState.CONSUMED -> "${cap.key} (used)"
+                    PermissionState.CONSUMED -> "${cap.key} (израсх.)"
                     PermissionState.REVOKED -> "${cap.key} ✗"
-                    else -> cap.key
+                    else -> "${cap.key} +"
                 }
                 AssistChip(
                     onClick = { if (state != PermissionState.ISSUED) onGrant(cap) },
@@ -155,11 +161,11 @@ fun PluginRow(
             }
         }
         Row(Modifier.padding(top = 4.dp)) {
-            Button(onClick = onActivate) { Text("Activate") }
+            Button(onClick = onActivate) { Text("Активировать") }
             Spacer(Modifier.width(8.dp))
-            Button(onClick = onTest) { Text("Test append") }
+            Button(onClick = onTest) { Text("Тест записи") }
             Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = onRevoke) { Text("Revoke all") }
+            OutlinedButton(onClick = onRevoke) { Text("Отозвать всё") }
         }
     }
 }

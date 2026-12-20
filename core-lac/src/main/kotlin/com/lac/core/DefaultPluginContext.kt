@@ -1,19 +1,5 @@
 package com.lac.core
 
-/**
- * Per-call PluginContext. Created fresh for every execute() so that
- * taskId/stageId/runId are attached to all audit entries of that call.
- *
- * Flow for every operation:
- *   1. guard.check       (non-consuming)
- *   2. confirm.ask       (only if capability.dangerous)
- *   3. guard.consume     (dangerous: ISSUED -> CONSUMED; persistent: no-op)
- *   4. proxy.<op>
- *   5. ResultValidator
- *   6. audit.log
- *
- * On denial at any step, an audit entry is written and the call fails closed.
- */
 internal class DefaultPluginContext(
     private val pluginId: String,
     private val guard: PermissionGuard,
@@ -24,6 +10,8 @@ internal class DefaultPluginContext(
     private val stageId: String? = null,
     private val runId: String? = null,
 ) : PluginContext {
+
+    private enum class GateOutcome { ALLOWED, NOT_GRANTED, USER_DENIED, CONSUMED_OR_REVOKED }
 
     private suspend fun log(
         action: String, argsHash: String, result: String, approved: Boolean,
@@ -40,75 +28,89 @@ internal class DefaultPluginContext(
         ))
     }
 
-    /** Returns null on success, or the denial result to propagate. */
     private suspend fun gate(
         cap: Capability, action: String, argsHash: String, detail: String,
-    ): Boolean {
+    ): GateOutcome {
         if (!guard.check(pluginId, cap)) {
             log(action, argsHash, "DENIED_NOT_GRANTED", approved = false)
-            return false
+            return GateOutcome.NOT_GRANTED
         }
         if (cap.dangerous) {
             val ok = confirm.ask(pluginId, cap, detail)
             if (!ok) {
                 log(action, argsHash, "DENIED_USER", approved = false)
-                return false
+                return GateOutcome.USER_DENIED
             }
         }
         if (!guard.consume(pluginId, cap)) {
             log(action, argsHash, "DENIED_CONSUMED_OR_REVOKED", approved = false)
-            return false
+            return GateOutcome.CONSUMED_OR_REVOKED
         }
-        return true
+        return GateOutcome.ALLOWED
     }
 
     override suspend fun readFile(relPath: String): FileResult {
         val h = Validation.sha256Hex(relPath)
-        if (!gate(Capability.FILE_READ, "file.read", h, "read $relPath")) {
-            return FileResult.PermissionDenied
+        return when (gate(Capability.FILE_READ, "file.read", h, "read $relPath")) {
+            GateOutcome.ALLOWED -> {
+                val r = ResultValidator.checkFile(proxy.readFile(relPath))
+                log("file.read", h, r::class.simpleName ?: "?", approved = r is FileResult.Ok)
+                r
+            }
+            GateOutcome.USER_DENIED -> FileResult.UserDenied
+            else -> FileResult.PermissionDenied
         }
-        val r = ResultValidator.checkFile(proxy.readFile(relPath))
-        log("file.read", h, r::class.simpleName ?: "?", approved = r is FileResult.Ok)
-        return r
     }
 
     override suspend fun writeFile(relPath: String, content: String): FileResult {
         val h = Validation.sha256Hex(relPath)
-        if (!gate(Capability.FILE_WRITE, "file.write", h, "write $relPath (${content.length} chars)")) {
-            return FileResult.PermissionDenied
+        return when (gate(Capability.FILE_WRITE, "file.write", h, "write $relPath (${content.length} chars)")) {
+            GateOutcome.ALLOWED -> {
+                val r = proxy.writeFile(relPath, content)
+                log("file.write", h, r::class.simpleName ?: "?", approved = r is FileResult.Ok)
+                r
+            }
+            GateOutcome.USER_DENIED -> FileResult.UserDenied
+            else -> FileResult.PermissionDenied
         }
-        val r = proxy.writeFile(relPath, content)
-        log("file.write", h, r::class.simpleName ?: "?", approved = r is FileResult.Ok)
-        return r
     }
 
     override suspend fun httpGet(url: String): HttpResult {
         val h = Validation.sha256Hex(url)
-        if (!gate(Capability.NET_HTTP, "net.http", h, "GET $url")) {
-            return HttpResult.PermissionDenied
+        return when (gate(Capability.NET_HTTP, "net.http", h, "GET $url")) {
+            GateOutcome.ALLOWED -> {
+                val r = ResultValidator.checkHttp(proxy.httpGet(url))
+                log("net.http", h, r::class.simpleName ?: "?", approved = r is HttpResult.Ok)
+                r
+            }
+            GateOutcome.USER_DENIED -> HttpResult.UserDenied
+            else -> HttpResult.PermissionDenied
         }
-        val r = ResultValidator.checkHttp(proxy.httpGet(url))
-        log("net.http", h, r::class.simpleName ?: "?", approved = r is HttpResult.Ok)
-        return r
     }
 
     override suspend fun sendSms(to: String, body: String): SmsResult {
         val h = Validation.sha256Hex(to)
-        if (!gate(Capability.SMS_SEND, "sms.send", h, "SMS to $to")) {
-            return SmsResult.PermissionDenied
+        return when (gate(Capability.SMS_SEND, "sms.send", h, "SMS to $to")) {
+            GateOutcome.ALLOWED -> {
+                val r = proxy.sendSms(to, body)
+                log("sms.send", h, r::class.simpleName ?: "?", approved = r is SmsResult.Ok)
+                r
+            }
+            GateOutcome.USER_DENIED -> SmsResult.UserDenied
+            else -> SmsResult.PermissionDenied
         }
-        val r = proxy.sendSms(to, body)
-        log("sms.send", h, r::class.simpleName ?: "?", approved = r is SmsResult.Ok)
-        return r
     }
 
     override suspend fun readContacts(limit: Int): ContactsResult {
         val h = Validation.sha256Hex("limit=$limit")
-        if (!gate(Capability.CONTACTS_READ, "contacts.read", h, "read $limit contacts")) {
-            return ContactsResult.PermissionDenied
+        return when (gate(Capability.CONTACTS_READ, "contacts.read", h, "read $limit contacts")) {
+            GateOutcome.ALLOWED -> {
+                val r = proxy.readContacts(limit)
+                log("contacts.read", h, r::class.simpleName ?: "?", approved = r is ContactsResult.Ok)
+                r
+            }
+            GateOutcome.USER_DENIED -> ContactsResult.UserDenied
+            else -> ContactsResult.PermissionDenied
         }
-        val r = proxy.readContacts(limit)
-        log("contacts.read", h, r::class.simpleName ?: "?", approved = r is ContactsResult.Ok)
-        return r
     }
 }

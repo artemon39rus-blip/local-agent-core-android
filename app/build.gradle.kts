@@ -16,6 +16,21 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("lac-debug.keystore")
+            storePassword = "lacdebug"
+            keyAlias = "lacdebug"
+            keyPassword = "lacdebug"
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
 

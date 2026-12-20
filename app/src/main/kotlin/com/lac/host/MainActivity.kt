@@ -85,6 +85,13 @@ fun LacScreen(container: AppContainer) {
                                 reloadLogs()
                             }
                         },
+                        onReset = {
+                            scope.launch {
+                                manager.resetRevoked(rp.manifest.id)
+                                refresh()
+                                reloadLogs()
+                            }
+                        },
                         onTest = {
                             scope.launch {
                                 manager.execute(
@@ -140,10 +147,13 @@ fun PluginRow(
     onGrant: (Capability) -> Unit,
     onActivate: () -> Unit,
     onRevoke: () -> Unit,
+    onReset: () -> Unit,
     onTest: () -> Unit,
 ) {
-    Column(Modifier.padding(vertical = 8.dp)) {
-        Text("${rp.manifest.id} [${pluginStateRu(rp.pluginState)}]", style = MaterialTheme.typography.titleSmall)
+    Column(Modifier.padding(vertical = 8.dp).fillMaxWidth()) {
+        Text("${rp.manifest.id} [${pluginStateRu(rp.pluginState)}]",
+            style = MaterialTheme.typography.titleSmall)
+
         Row(Modifier.padding(top = 4.dp)) {
             rp.manifest.requested.forEach { cap ->
                 val state = rp.states[cap]
@@ -160,12 +170,21 @@ fun PluginRow(
                 Spacer(Modifier.width(6.dp))
             }
         }
-        Row(Modifier.padding(top = 4.dp)) {
+
+        // Первая строка действий
+        Row(Modifier.padding(top = 6.dp)) {
             Button(onClick = onActivate) { Text("Активировать") }
             Spacer(Modifier.width(8.dp))
             Button(onClick = onTest) { Text("Тест записи") }
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = onRevoke) { Text("Отозвать всё") }
+        }
+
+        // Вторая строка действий — сюда вынесено «Отозвать всё» / «Переодобрить»
+        Row(Modifier.padding(top = 6.dp)) {
+            if (rp.pluginState == PluginState.REVOKED) {
+                Button(onClick = onReset) { Text("Переодобрить") }
+            } else {
+                OutlinedButton(onClick = onRevoke) { Text("Отозвать всё") }
+            }
         }
     }
 }

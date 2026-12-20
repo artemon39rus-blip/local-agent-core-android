@@ -9,22 +9,10 @@ enum class PluginState { REGISTERED, ACTIVE, REVOKED }
 data class RegisteredPlugin(
     val plugin: Plugin,
     val manifest: PluginManifest,
-    /** Per-capability permission state: INVALID = not granted, ISSUED = granted, CONSUMED = used once, REVOKED = revoked. */
     val states: Map<Capability, PermissionState>,
     val pluginState: PluginState,
 )
 
-/**
- * The single trusted control center for the plugin layer.
- *
- * Invariants:
- *  - register(): manifest integrity is verified; capabilities start as INVALID.
- *  - grant(): only capabilities declared in the manifest can be granted.
- *  - execute(): runs only when pluginState == ACTIVE.
- *  - dangerous capabilities require owner confirmation + are consumed on first use.
- *  - revokeAll(): sets pluginState = REVOKED, all capabilities = REVOKED,
- *                 calls plugin.onRevoked(); further execute() returns Revoked.
- */
 class PluginManager(
     private val audit: AuditLogger,
     private val proxy: HostProxy,
@@ -42,12 +30,10 @@ class PluginManager(
 
         override suspend fun consume(pluginId: String, cap: Capability): Boolean {
             if (!cap.dangerous) {
-                // Persistent capability: verify ISSUED, do not change state.
                 val rp = map[pluginId] ?: return false
                 if (rp.pluginState != PluginState.ACTIVE) return false
                 return rp.states[cap] == PermissionState.ISSUED
             }
-            // Dangerous capability: atomically ISSUED -> CONSUMED.
             var ok = false
             mutex.withLock {
                 val rp = map[pluginId] ?: return@withLock
@@ -177,6 +163,34 @@ class PluginManager(
             result = "OK",
             approved = true,
         ))
+    }
+
+    /**
+     * Owner-initiated re-approval after a revoke.
+     * Returns the plugin to REGISTERED with NO permissions granted.
+     * The owner must explicitly re-grant each capability.
+     */
+    suspend fun resetRevoked(pluginId: String): Boolean {
+        var ok = false
+        mutex.withLock {
+            val cur = map[pluginId] ?: return@withLock
+            if (cur.pluginState != PluginState.REVOKED) return@withLock
+            val updated = cur.states.toMutableMap().apply {
+                for (k in keys) put(k, PermissionState.INVALID)
+            }
+            map[pluginId] = cur.copy(states = updated, pluginState = PluginState.REGISTERED)
+            ok = true
+        }
+        if (ok) {
+            audit.log(AuditEntry(
+                pluginId = pluginId,
+                action = "resetRevoked",
+                argsHash = Validation.sha256Hex("resetRevoked"),
+                result = "OK",
+                approved = true,
+            ))
+        }
+        return ok
     }
 
     fun get(pluginId: String): RegisteredPlugin? = map[pluginId]

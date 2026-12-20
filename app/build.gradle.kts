@@ -46,6 +46,7 @@ android {
 dependencies {
     implementation(project(":core-lac"))
     implementation(project(":plugin-notes"))
+    implementation(project(":plugin-cloud-llm"))
 
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.3")

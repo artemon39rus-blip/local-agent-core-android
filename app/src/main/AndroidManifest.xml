@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!--
+      INTERNET is a normal permission (auto-granted at install).
+      Actual outbound requests are gated by the "Облачный мост: ВКЛ/ВЫКЛ"
+      toggle in the UI — while OFF, no network code path is reached.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".LacApplication"
         android:allowBackup="false"

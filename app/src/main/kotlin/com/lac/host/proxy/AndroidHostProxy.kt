@@ -2,6 +2,7 @@ package com.lac.host.proxy
 
 import android.content.Context
 import com.lac.core.*
+import com.lac.host.cloud.OpenAiClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -12,12 +13,13 @@ import java.net.URI
  * Android implementation of HostProxy.
  *
  * Stage 1: file access in filesDir/plugins_sandbox + http allowlist.
- * Stage 3 (this file): cloudLlm / termuxExec are stubs — real
- * implementation will come with EncryptedSharedPreferences (API key)
- * and TermuxBridge (whitelist + sandbox).
+ * Stage 3: cloudLlm delegates to OpenAiClient (which enforces toggle + limit
+ *          + uses encrypted API key). termuxExec is still a stub — will be
+ *          implemented via TermuxBridge with whitelist + sandbox.
  */
 class AndroidHostProxy(
     private val context: Context,
+    private val openAiClient: OpenAiClient,
     private val httpAllowlist: Set<String> = emptySet(),
 ) : HostProxy {
 
@@ -80,7 +82,7 @@ class AndroidHostProxy(
         ContactsResult.Error("not_implemented_stage1")
 
     override suspend fun cloudLlm(prompt: String, model: String): CloudLlmResult =
-        CloudLlmResult.Error("cloud_not_implemented_yet")
+        openAiClient.chat(prompt, model)
 
     override suspend fun termuxExec(cmd: String): TermuxExecResult =
         TermuxExecResult.Error("termux_not_implemented_yet")

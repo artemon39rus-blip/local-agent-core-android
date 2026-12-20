@@ -4,6 +4,8 @@ import android.content.Context
 import com.lac.core.PluginManager
 import com.lac.host.audit.AuditDatabase
 import com.lac.host.audit.RoomAuditLogger
+import com.lac.host.cloud.CloudConfig
+import com.lac.host.cloud.OpenAiClient
 import com.lac.host.proxy.AndroidHostProxy
 import com.lac.host.ui.UiConfirmationProvider
 
@@ -16,7 +18,15 @@ class AppContainer(context: Context) {
 
     private val db: AuditDatabase = AuditDatabase.create(appCtx)
     val auditLogger: RoomAuditLogger = RoomAuditLogger(db.dao())
-    val hostProxy: AndroidHostProxy = AndroidHostProxy(appCtx)
+
+    // Cloud bridge: encrypted config + HTTPS client (gated by toggle).
+    val cloudConfig: CloudConfig = CloudConfig(appCtx)
+    private val openAiClient: OpenAiClient = OpenAiClient(cloudConfig)
+
+    val hostProxy: AndroidHostProxy = AndroidHostProxy(
+        context = appCtx,
+        openAiClient = openAiClient,
+    )
     val confirm: UiConfirmationProvider = UiConfirmationProvider()
 
     val pluginManager: PluginManager = PluginManager(

@@ -40,7 +40,6 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    // AGP looks in src/main/java by default; we keep sources in src/main/kotlin.
     sourceSets["main"].java.srcDirs("src/main/kotlin")
 }
 
@@ -62,6 +61,9 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    // EncryptedSharedPreferences (API key storage)
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

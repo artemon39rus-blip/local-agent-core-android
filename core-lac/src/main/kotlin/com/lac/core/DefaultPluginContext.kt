@@ -113,4 +113,31 @@ internal class DefaultPluginContext(
             else -> ContactsResult.PermissionDenied
         }
     }
+
+    override suspend fun cloudLlm(prompt: String, model: String): CloudLlmResult {
+        val h = Validation.sha256Hex(prompt)
+        return when (gate(Capability.CLOUD_LLM, "cloud.llm", h, "model=$model")) {
+            GateOutcome.ALLOWED -> {
+                val r = proxy.cloudLlm(prompt, model)
+                log("cloud.llm", h, r::class.simpleName ?: "?", approved = r is CloudLlmResult.Ok)
+                r
+            }
+            GateOutcome.USER_DENIED -> CloudLlmResult.UserDenied
+            else -> CloudLlmResult.PermissionDenied
+        }
+    }
+
+    override suspend fun termuxExec(cmd: String): TermuxExecResult {
+        val h = Validation.sha256Hex(cmd)
+        val detail = "cmd: ${cmd.take(64)}"
+        return when (gate(Capability.TERMUX_EXEC, "termux.exec", h, detail)) {
+            GateOutcome.ALLOWED -> {
+                val r = proxy.termuxExec(cmd)
+                log("termux.exec", h, r::class.simpleName ?: "?", approved = r is TermuxExecResult.Ok)
+                r
+            }
+            GateOutcome.USER_DENIED -> TermuxExecResult.UserDenied
+            else -> TermuxExecResult.PermissionDenied
+        }
+    }
 }

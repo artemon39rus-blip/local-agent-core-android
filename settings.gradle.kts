@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "LAC"
-include(":app", ":core-lac", ":plugin-notes")
+include(":app", ":core-lac", ":plugin-notes", ":plugin-cloud-llm")

@@ -11,14 +11,10 @@ import java.net.URI
 /**
  * Android implementation of HostProxy.
  *
- * File access is confined to filesDir/plugins_sandbox.
- * Path traversal is rejected (SecurityViolation).
- *
- * On stage 1:
- *  - network is disabled by default (empty allowlist);
- *  - SMS and Contacts are not implemented yet (return Error).
- *
- * The AndroidManifest does NOT request INTERNET / READ_CONTACTS / SEND_SMS.
+ * Stage 1: file access in filesDir/plugins_sandbox + http allowlist.
+ * Stage 3 (this file): cloudLlm / termuxExec are stubs — real
+ * implementation will come with EncryptedSharedPreferences (API key)
+ * and TermuxBridge (whitelist + sandbox).
  */
 class AndroidHostProxy(
     private val context: Context,
@@ -54,7 +50,6 @@ class AndroidHostProxy(
     }
 
     override suspend fun httpGet(url: String): HttpResult = withContext(Dispatchers.IO) {
-        // Network disabled by default: empty allowlist -> SecurityViolation.
         try {
             val u = URI(url).toURL()
             val host = u.host ?: return@withContext HttpResult.SecurityViolation
@@ -83,6 +78,12 @@ class AndroidHostProxy(
 
     override suspend fun readContacts(limit: Int): ContactsResult =
         ContactsResult.Error("not_implemented_stage1")
+
+    override suspend fun cloudLlm(prompt: String, model: String): CloudLlmResult =
+        CloudLlmResult.Error("cloud_not_implemented_yet")
+
+    override suspend fun termuxExec(cmd: String): TermuxExecResult =
+        TermuxExecResult.Error("termux_not_implemented_yet")
 
     /**
      * Resolves relPath inside the plugin sandbox.
